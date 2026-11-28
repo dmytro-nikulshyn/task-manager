@@ -188,7 +188,7 @@ public class TaskServiceTest {
     }
 
     @Test
-    void updateTask_shouldThrowForbidden_whenUserCannotEditTask() {
+    void updateTask_shouldThrowForbiddenOperation_whenUserCannotEditTask() {
         when(taskAccessChecker.getTaskWithEditAccess(TASK_ID, CURRENT_USER_ID))
                 .thenThrow(new ForbiddenOperationException("Edit access denied"));
 
@@ -352,7 +352,7 @@ public class TaskServiceTest {
     }
 
     @Test
-    void assignTask_shouldThrowForbidden_whenUserCannotAssignTask() {
+    void assignTask_shouldThrowForbiddenOperation_whenUserCannotAssignTask() {
         Long newAssigneeId = 3L;
 
         TaskAssigneeRequestDTO taskAssigneeRequestDTO = new TaskAssigneeRequestDTO();
@@ -407,7 +407,7 @@ public class TaskServiceTest {
     }
 
     @Test
-    void cancelTask_shouldThrowForbidden_whenUserCannotCancelTask() {
+    void cancelTask_shouldThrowForbiddenOperation_whenUserCannotCancelTask() {
         when(taskAccessChecker.getTaskWithCancellationAccess(TASK_ID, CURRENT_USER_ID))
                 .thenThrow(new ForbiddenOperationException("Cancellation access denied"));
 
@@ -488,7 +488,7 @@ public class TaskServiceTest {
     }
 
     @Test
-    void reopenTask_shouldThrowForbidden_whenUserCannotReopenTask() {
+    void reopenTask_shouldThrowForbiddenOperation_whenUserCannotReopenTask() {
         when(taskAccessChecker.getTaskWithCancellationAccess(TASK_ID, CURRENT_USER_ID))
                 .thenThrow(new ForbiddenOperationException("Reopening access denied"));
 
@@ -508,7 +508,7 @@ public class TaskServiceTest {
     }
 
     @Test
-    void deleteTask_shouldThrowForbidden_whenUserCannotDelete() {
+    void deleteTask_shouldThrowForbiddenOperation_whenUserCannotDelete() {
         when(taskAccessChecker.getTaskWithDeleteAccess(TASK_ID, CURRENT_USER_ID))
                 .thenThrow(new ForbiddenOperationException("Delete access denied"));
 
