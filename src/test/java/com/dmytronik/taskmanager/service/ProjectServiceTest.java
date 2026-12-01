@@ -4,10 +4,13 @@ import com.dmytronik.taskmanager.dto.ProjectCreateRequestDTO;
 import com.dmytronik.taskmanager.dto.ProjectResponseDTO;
 import com.dmytronik.taskmanager.dto.UserSummaryDTO;
 import com.dmytronik.taskmanager.exception.ForbiddenOperationException;
+import com.dmytronik.taskmanager.exception.MemberHasTasksException;
+import com.dmytronik.taskmanager.exception.NotProjectMemberException;
 import com.dmytronik.taskmanager.exception.UserNotFoundException;
 import com.dmytronik.taskmanager.model.Project;
 import com.dmytronik.taskmanager.model.ProjectStatus;
 import com.dmytronik.taskmanager.model.Role;
+import com.dmytronik.taskmanager.model.TaskStatus;
 import com.dmytronik.taskmanager.model.User;
 import com.dmytronik.taskmanager.repository.ProjectRepository;
 import com.dmytronik.taskmanager.repository.TaskRepository;
@@ -144,6 +147,91 @@ public class ProjectServiceTest {
 
         assertThatThrownBy(() -> projectService.getProjectsByOwnerId(ownerId, CURRENT_USER_ID))
                 .isInstanceOf(UserNotFoundException.class);
+    }
+
+    @Test
+    void removeMember_shouldRemoveMember_whenMemberIsNotOwnerAndHasNoActiveTasks() {
+        Long memberId = 3L;
+
+        User member = new User();
+        member.setId(memberId);
+        member.setUsername("userName");
+        User currentUser = new User();
+        currentUser.setId(CURRENT_USER_ID);
+        currentUser.setUsername("currentUserName");
+
+        Project project = newProject();
+        project.setOwner(currentUser);
+        project.getMembers().addAll(List.of(member, currentUser));
+
+        when(projectAccessChecker.getProjectWithEditAccess(PROJECT_ID, CURRENT_USER_ID)).thenReturn(project);
+        when(taskRepository.existsByProjectIdAndAssigneeIdAndStatusIn(PROJECT_ID, memberId, TaskStatus.ACTIVE))
+                .thenReturn(false);
+        when(projectRepository.save(project)).thenReturn(project);
+
+        ProjectResponseDTO projectResponseDTO = projectService.removeMember(PROJECT_ID, memberId, CURRENT_USER_ID);
+
+        assertThat(projectResponseDTO.getMembers()).extracting(UserSummaryDTO::getId).containsExactly(CURRENT_USER_ID);
+    }
+
+    @Test
+    void removeMember_shouldThrowForbiddenOperation_whenUserCannotEditProject() {
+        Long memberId = 3L;
+
+        when(projectAccessChecker.getProjectWithEditAccess(PROJECT_ID, CURRENT_USER_ID))
+                .thenThrow(new ForbiddenOperationException("Removing member access denied"));
+
+        assertThatThrownBy(() -> projectService.removeMember(PROJECT_ID, memberId, CURRENT_USER_ID))
+                .isInstanceOf(ForbiddenOperationException.class);
+    }
+
+    @Test
+    void removeMember_shouldThrowForbiddenOperation_whenMemberIsOwner() {
+        User owner = new User();
+        Long ownerId = 3L;
+        owner.setId(ownerId);
+
+        Project project = newProject();
+        project.setOwner(owner);
+        project.getMembers().add(owner);
+
+        when(projectAccessChecker.getProjectWithEditAccess(PROJECT_ID, CURRENT_USER_ID)).thenReturn(project);
+
+        assertThatThrownBy(() -> projectService.removeMember(PROJECT_ID, ownerId, CURRENT_USER_ID))
+                .isInstanceOf(ForbiddenOperationException.class);
+    }
+
+    @Test
+    void removeMember_shouldThrowNotProjectMember_whenUserIsNotProjectMember() {
+        Long memberId = 3L;
+
+        Project project = newProject();
+        project.getOwner().setId(CURRENT_USER_ID);
+        project.getMembers().add(project.getOwner());
+
+        when(projectAccessChecker.getProjectWithEditAccess(PROJECT_ID, CURRENT_USER_ID)).thenReturn(project);
+
+        assertThatThrownBy(() -> projectService.removeMember(PROJECT_ID, memberId, CURRENT_USER_ID))
+                .isInstanceOf(NotProjectMemberException.class);
+    }
+
+    @Test
+    void removeMember_shouldThrowMemberHasTasks_whenMemberHasActiveTasks() {
+        User member = new User();
+        Long memberId = 3L;
+        member.setId(memberId);
+
+        Project project = newProject();
+        project.getOwner().setId(CURRENT_USER_ID);
+        project.getMembers().add(project.getOwner());
+        project.getMembers().add(member);
+
+        when(projectAccessChecker.getProjectWithEditAccess(PROJECT_ID, CURRENT_USER_ID)).thenReturn(project);
+        when(taskRepository.existsByProjectIdAndAssigneeIdAndStatusIn(PROJECT_ID, memberId, TaskStatus.ACTIVE))
+                .thenReturn(true);
+
+        assertThatThrownBy(() -> projectService.removeMember(PROJECT_ID, memberId, CURRENT_USER_ID))
+                .isInstanceOf(MemberHasTasksException.class);
     }
 
     private Project newProject() {
