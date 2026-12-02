@@ -17,6 +17,7 @@ import com.dmytronik.taskmanager.repository.TaskRepository;
 import com.dmytronik.taskmanager.repository.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -27,6 +28,8 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -232,6 +235,85 @@ public class ProjectServiceTest {
 
         assertThatThrownBy(() -> projectService.removeMember(PROJECT_ID, memberId, CURRENT_USER_ID))
                 .isInstanceOf(MemberHasTasksException.class);
+    }
+
+    @Test
+    void deleteProject_shouldDeleteProject_whenUserIsOwnerButNotAdminAndProjectHasNoTasks() {
+        User currentUser = new User();
+        currentUser.setId(CURRENT_USER_ID);
+        currentUser.setRole(Role.PROJECT_MANAGER);
+
+        Project project = newProject();
+        project.setOwner(currentUser);
+
+        when(projectAccessChecker.getProjectWithEditAccess(PROJECT_ID, CURRENT_USER_ID)).thenReturn(project);
+        when(userRepository.findById(CURRENT_USER_ID)).thenReturn(Optional.of(currentUser));
+        when(taskRepository.existsByProjectId(PROJECT_ID)).thenReturn(false);
+
+        projectService.deleteProject(PROJECT_ID, CURRENT_USER_ID);
+
+        InOrder inOrder = inOrder(taskRepository, projectRepository);
+        inOrder.verify(taskRepository).deleteAllByProjectId(PROJECT_ID);
+        inOrder.verify(projectRepository).delete(project);
+    }
+
+    @Test
+    void deleteProject_shouldDeleteProject_whenUserIsAdminAndOwnerAndProjectHasTasks() {
+        User currentUser = new User();
+        currentUser.setId(CURRENT_USER_ID);
+        currentUser.setRole(Role.ADMIN);
+
+        Project project = newProject();
+        project.setOwner(currentUser);
+
+        when(projectAccessChecker.getProjectWithEditAccess(PROJECT_ID, CURRENT_USER_ID)).thenReturn(project);
+        when(userRepository.findById(CURRENT_USER_ID)).thenReturn(Optional.of(currentUser));
+        // Project has tasks. For an admin, && short-circuits and this stub is never called,
+        // hence lenient(). The stub is still needed: if the admin check is replaced with
+        // an isOwner check, this method gets called, returns true and the test fails.
+        lenient().when(taskRepository.existsByProjectId(PROJECT_ID)).thenReturn(true);
+
+        projectService.deleteProject(PROJECT_ID, CURRENT_USER_ID);
+
+        InOrder inOrder = inOrder(taskRepository, projectRepository);
+        inOrder.verify(taskRepository).deleteAllByProjectId(PROJECT_ID);
+        inOrder.verify(projectRepository).delete(project);
+    }
+
+    @Test
+    void deleteProject_shouldThrowForbiddenOperation_whenUserCannotEditProject() {
+        when(projectAccessChecker.getProjectWithEditAccess(PROJECT_ID, CURRENT_USER_ID))
+                .thenThrow(new ForbiddenOperationException("Delete access denied"));
+
+        assertThatThrownBy(() -> projectService.deleteProject(PROJECT_ID, CURRENT_USER_ID))
+                .isInstanceOf(ForbiddenOperationException.class);
+    }
+
+    @Test
+    void deleteProject_shouldThrowForbiddenOperation_whenUserIsOwnerButNotAdminAndProjectHasTasks() {
+        User currentUser = new User();
+        currentUser.setId(CURRENT_USER_ID);
+        currentUser.setRole(Role.PROJECT_MANAGER);
+
+        Project project = newProject();
+        project.setOwner(currentUser);
+
+        when(projectAccessChecker.getProjectWithEditAccess(PROJECT_ID, CURRENT_USER_ID))
+                .thenReturn(project);
+        when(userRepository.findById(CURRENT_USER_ID)).thenReturn(Optional.of(currentUser));
+        when(taskRepository.existsByProjectId(PROJECT_ID)).thenReturn(true);
+
+        assertThatThrownBy(() -> projectService.deleteProject(PROJECT_ID, CURRENT_USER_ID))
+                .isInstanceOf(ForbiddenOperationException.class);
+    }
+
+    @Test
+    void deleteProject_shouldThrowUserNotFound_whenUserNotFound() {
+        when(projectAccessChecker.getProjectWithEditAccess(PROJECT_ID, CURRENT_USER_ID)).thenReturn(new Project());
+        when(userRepository.findById(CURRENT_USER_ID)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> projectService.deleteProject(PROJECT_ID, CURRENT_USER_ID))
+                .isInstanceOf(UserNotFoundException.class);
     }
 
     private Project newProject() {
