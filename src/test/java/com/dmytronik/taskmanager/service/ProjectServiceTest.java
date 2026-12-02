@@ -5,6 +5,7 @@ import com.dmytronik.taskmanager.dto.ProjectResponseDTO;
 import com.dmytronik.taskmanager.dto.UserSummaryDTO;
 import com.dmytronik.taskmanager.exception.ForbiddenOperationException;
 import com.dmytronik.taskmanager.exception.MemberHasTasksException;
+import com.dmytronik.taskmanager.exception.MemberNotFoundException;
 import com.dmytronik.taskmanager.exception.NotProjectMemberException;
 import com.dmytronik.taskmanager.exception.UserNotFoundException;
 import com.dmytronik.taskmanager.model.Project;
@@ -314,6 +315,52 @@ public class ProjectServiceTest {
 
         assertThatThrownBy(() -> projectService.deleteProject(PROJECT_ID, CURRENT_USER_ID))
                 .isInstanceOf(UserNotFoundException.class);
+    }
+
+    @Test
+    void addMember_shouldAddMember_whenUserToAddExists() {
+        User newMember = new User();
+        Long newMemberId = 3L;
+        newMember.setId(newMemberId);
+        newMember.setUsername("newMemberName");
+
+        Project project = newProject();
+        User owner = project.getOwner();
+        owner.setId(CURRENT_USER_ID);
+        owner.setUsername("ownerName");
+        project.getMembers().add(owner);
+
+        when(projectAccessChecker.getProjectWithEditAccess(PROJECT_ID, CURRENT_USER_ID)).thenReturn(project);
+        when(userRepository.findById(newMemberId)).thenReturn(Optional.of(newMember));
+        when(projectRepository.save(project)).thenReturn(project);
+
+        ProjectResponseDTO projectResponseDTO = projectService.addMember(PROJECT_ID, newMemberId, CURRENT_USER_ID);
+
+        assertThat(projectResponseDTO.getMembers()).extracting(UserSummaryDTO::getId)
+                .containsExactlyInAnyOrder(CURRENT_USER_ID, newMemberId);
+    }
+
+    @Test
+    void addMember_shouldThrowForbiddenOperation_whenUserCannotEditProject() {
+        Long newMemberId = 3L;
+
+        when(projectAccessChecker.getProjectWithEditAccess(PROJECT_ID, CURRENT_USER_ID))
+                .thenThrow(new ForbiddenOperationException("Adding members access denied"));
+
+        assertThatThrownBy(() -> projectService.addMember(PROJECT_ID, newMemberId, CURRENT_USER_ID))
+                .isInstanceOf(ForbiddenOperationException.class);
+    }
+
+    @Test
+    void addMember_shouldThrowMemberNotFound_whenUserToAddNotFound() {
+        Long newMemberId = 3L;
+
+        when(projectAccessChecker.getProjectWithEditAccess(PROJECT_ID, CURRENT_USER_ID))
+                .thenReturn(new Project());
+        when(userRepository.findById(newMemberId)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> projectService.addMember(PROJECT_ID, newMemberId, CURRENT_USER_ID))
+                .isInstanceOf(MemberNotFoundException.class);
     }
 
     private Project newProject() {
