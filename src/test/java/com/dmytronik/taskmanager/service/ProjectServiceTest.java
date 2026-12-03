@@ -23,6 +23,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
 
@@ -361,6 +362,31 @@ public class ProjectServiceTest {
 
         assertThatThrownBy(() -> projectService.addMember(PROJECT_ID, newMemberId, CURRENT_USER_ID))
                 .isInstanceOf(MemberNotFoundException.class);
+    }
+
+    @Test
+    void getProjectById_shouldReturnMembersSortedByUsername_whenMembersAreUnsorted() {
+        Project project = newProject();
+        User alpha = project.getOwner();
+        alpha.setId(CURRENT_USER_ID);
+        alpha.setUsername("alpha");
+
+        User bravo = new User();
+        bravo.setId(3L);
+        bravo.setUsername("bravo");
+
+        User charlie = new User();
+        charlie.setId(4L);
+        charlie.setUsername("charlie");
+
+        project.setMembers(new LinkedHashSet<>(List.of(charlie, bravo, alpha)));
+
+        when(projectAccessChecker.getProjectWithViewAccess(PROJECT_ID, CURRENT_USER_ID)).thenReturn(project);
+
+        ProjectResponseDTO projectResponseDTO = projectService.getProjectById(PROJECT_ID, CURRENT_USER_ID);
+
+        assertThat(projectResponseDTO.getMembers()).extracting(UserSummaryDTO::getUsername)
+                .containsExactly("alpha", "bravo", "charlie");
     }
 
     private Project newProject() {
