@@ -44,13 +44,9 @@ public class TaskAccessCheckerTest {
         User reporter = newUser(4L);
         User assignee = newUser(5L);
 
-        Project project = new Project();
-        project.setOwner(owner);
-
-        Task task = new Task();
+        Task task = newTaskWithProjectOwnedBy(owner);
         task.setReporter(reporter);
         task.setAssignee(assignee);
-        task.setProject(project);
 
         stubTaskVisibleAndUserFound(currentUser, task);
 
@@ -66,13 +62,9 @@ public class TaskAccessCheckerTest {
         User reporter = newUser(4L);
         User assignee = newUser(5L);
 
-        Project project = new Project();
-        project.setOwner(currentUser);
-
-        Task task = new Task();
+        Task task = newTaskWithProjectOwnedBy(currentUser);
         task.setReporter(reporter);
         task.setAssignee(assignee);
-        task.setProject(project);
 
         stubTaskVisibleAndUserFound(currentUser, task);
 
@@ -88,13 +80,9 @@ public class TaskAccessCheckerTest {
         User owner = newUser(3L);
         User reporter = newUser(4L);
 
-        Project project = new Project();
-        project.setOwner(owner);
-
-        Task task = new Task();
+        Task task = newTaskWithProjectOwnedBy(owner);
         task.setReporter(reporter);
         task.setAssignee(currentUser);
-        task.setProject(project);
 
         stubTaskVisibleAndUserFound(currentUser, task);
 
@@ -108,12 +96,8 @@ public class TaskAccessCheckerTest {
         User currentUser = newCurrentUser(Role.USER);
         User owner = newUser(3L);
 
-        Project project = new Project();
-        project.setOwner(owner);
-
-        Task task = new Task();
+        Task task = newTaskWithProjectOwnedBy(owner);
         task.setReporter(currentUser);
-        task.setProject(project);
 
         stubTaskVisibleAndUserFound(currentUser, task);
 
@@ -129,12 +113,8 @@ public class TaskAccessCheckerTest {
         User owner = newUser(3L);
         User assignee = newUser(4L);
 
-        Project project = new Project();
-        project.setOwner(owner);
-
-        Task task = new Task();
+        Task task = newTaskWithProjectOwnedBy(owner);
         task.setReporter(currentUser);
-        task.setProject(project);
         task.setAssignee(assignee);
 
         stubTaskVisibleAndUserFound(currentUser, task);
@@ -150,12 +130,8 @@ public class TaskAccessCheckerTest {
         User owner = newUser(3L);
         User reporter = newUser(4L);
 
-        Project project = new Project();
-        project.setOwner(owner);
-
-        Task task = new Task();
+        Task task = newTaskWithProjectOwnedBy(owner);
         task.setReporter(reporter);
-        task.setProject(project);
 
         stubTaskVisibleAndUserFound(currentUser, task);
 
@@ -204,5 +180,13 @@ public class TaskAccessCheckerTest {
         User user = newUser(CURRENT_USER_ID);
         user.setRole(role);
         return user;
+    }
+
+    private Task newTaskWithProjectOwnedBy(User projectOwner) {
+        Task task = new Task();
+        Project project = new Project();
+        project.setOwner(projectOwner);
+        task.setProject(project);
+        return task;
     }
 }
