@@ -526,6 +526,39 @@ public class TaskAccessCheckerTest {
                 .isInstanceOf(TaskNotFoundOrAccessException.class);
     }
 
+    @Test
+    void getTaskWithViewAccess_shouldThrowTaskNotFoundOrAccess_whenTaskIsNotFound() {
+        when(taskRepository.findById(TASK_ID)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> taskAccessChecker.getTaskWithViewAccess(TASK_ID, CURRENT_USER_ID))
+                .isInstanceOf(TaskNotFoundOrAccessException.class);
+    }
+
+    @Test
+    void getTaskWithViewAccess_shouldThrowTaskNotFoundOrAccess_whenUserCannotView() {
+        Task task = new Task();
+        task.setProject(new Project());
+
+        when(taskRepository.findById(TASK_ID)).thenReturn(Optional.of(task));
+        when(projectAccessChecker.canView(task.getProject(), CURRENT_USER_ID)).thenReturn(false);
+
+        assertThatThrownBy(() -> taskAccessChecker.getTaskWithViewAccess(TASK_ID, CURRENT_USER_ID))
+                .isInstanceOf(TaskNotFoundOrAccessException.class);
+    }
+
+    @Test
+    void getTaskWithViewAccess_shouldReturnTask_whenUserCanView() {
+        Task task = new Task();
+        task.setProject(new Project());
+
+        when(taskRepository.findById(TASK_ID)).thenReturn(Optional.of(task));
+        when(projectAccessChecker.canView(task.getProject(), CURRENT_USER_ID)).thenReturn(true);
+
+        Task returnedTask = taskAccessChecker.getTaskWithViewAccess(TASK_ID, CURRENT_USER_ID);
+
+        assertThat(returnedTask).isSameAs(task);
+    }
+
     private void stubTaskVisibleAndUserFound(User currentUser, Task task) {
         when(taskRepository.findById(TASK_ID)).thenReturn(Optional.of(task));
         when(projectAccessChecker.canView(task.getProject(), currentUser.getId())).thenReturn(true);
