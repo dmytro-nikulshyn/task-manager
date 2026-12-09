@@ -393,6 +393,139 @@ public class TaskAccessCheckerTest {
                 .isInstanceOf(TaskNotFoundOrAccessException.class);
     }
 
+    @Test
+    void getTaskWithAssignAccess_shouldReturnTask_whenUserIsAdmin() {
+        User currentUser = newCurrentUser(Role.ADMIN);
+        User owner = newUser(3L);
+        User assignee = newUser(5L);
+        Long newAssigneeId = 6L;
+
+        Task task = newTaskWithProjectOwnedBy(owner);
+        task.setAssignee(assignee);
+
+        stubTaskVisibleAndUserFound(currentUser, task);
+
+        Task returnedTask = taskAccessChecker.getTaskWithAssignAccess(TASK_ID, CURRENT_USER_ID, newAssigneeId);
+
+        assertThat(returnedTask).isSameAs(task);
+    }
+
+    @Test
+    void getTaskWithAssignAccess_shouldReturnTask_whenUserIsOwner() {
+        User currentUser = newCurrentUser(Role.PROJECT_MANAGER);
+        User assignee = newUser(5L);
+        Long newAssigneeId = 6L;
+
+        Task task = newTaskWithProjectOwnedBy(currentUser);
+        task.setAssignee(assignee);
+
+        stubTaskVisibleAndUserFound(currentUser, task);
+
+        Task returnedTask = taskAccessChecker.getTaskWithAssignAccess(TASK_ID, CURRENT_USER_ID, newAssigneeId);
+
+        assertThat(returnedTask).isSameAs(task);
+    }
+
+    @Test
+    void getTaskWithAssignAccess_shouldReturnTask_whenUserAssignsSelfAndTaskIsNotAssigned() {
+        User currentUser = newCurrentUser(Role.USER);
+        User owner = newUser(3L);
+
+        Task task = newTaskWithProjectOwnedBy(owner);
+
+        stubTaskVisibleAndUserFound(currentUser, task);
+
+        Task returnedTask = taskAccessChecker.getTaskWithAssignAccess(TASK_ID, CURRENT_USER_ID, CURRENT_USER_ID);
+
+        assertThat(returnedTask).isSameAs(task);
+    }
+
+    @Test
+    void getTaskWithAssignAccess_shouldThrowForbiddenOperation_whenUserAssignsSelfAndTaskIsAssigned() {
+        User currentUser = newCurrentUser(Role.USER);
+        User owner = newUser(3L);
+        User assignee = newUser(5L);
+
+        Task task = newTaskWithProjectOwnedBy(owner);
+        task.setAssignee(assignee);
+
+        stubTaskVisibleAndUserFound(currentUser, task);
+
+        assertThatThrownBy(() -> taskAccessChecker.getTaskWithAssignAccess(TASK_ID, CURRENT_USER_ID, CURRENT_USER_ID))
+                .isInstanceOf(ForbiddenOperationException.class);
+    }
+
+    @Test
+    void getTaskWithAssignAccess_shouldThrowForbiddenOperation_whenUserAssignsOtherAndTaskIsNotAssigned() {
+        User currentUser = newCurrentUser(Role.USER);
+        User owner = newUser(3L);
+        Long newAssigneeId = 6L;
+
+        Task task = newTaskWithProjectOwnedBy(owner);
+
+        stubTaskVisibleAndUserFound(currentUser, task);
+
+        assertThatThrownBy(() -> taskAccessChecker.getTaskWithAssignAccess(TASK_ID, CURRENT_USER_ID, newAssigneeId))
+                .isInstanceOf(ForbiddenOperationException.class);
+    }
+
+    @Test
+    void getTaskWithAssignAccess_shouldReturnTask_whenUserUnassignsSelf() {
+        User currentUser = newCurrentUser(Role.USER);
+        User owner = newUser(3L);
+
+        Task task = newTaskWithProjectOwnedBy(owner);
+        task.setAssignee(currentUser);
+
+        stubTaskVisibleAndUserFound(currentUser, task);
+
+        Task returnedTask = taskAccessChecker.getTaskWithAssignAccess(TASK_ID, CURRENT_USER_ID, null);
+
+        assertThat(returnedTask).isSameAs(task);
+    }
+
+    @Test
+    void getTaskWithAssignAccess_shouldThrowForbiddenOperation_whenUserIsNotAssigneeAndUnassigns() {
+        User currentUser = newCurrentUser(Role.USER);
+        User owner = newUser(3L);
+        User assignee = newUser(5L);
+
+        Task task = newTaskWithProjectOwnedBy(owner);
+        task.setAssignee(assignee);
+
+        stubTaskVisibleAndUserFound(currentUser, task);
+
+        assertThatThrownBy(() -> taskAccessChecker.getTaskWithAssignAccess(TASK_ID, CURRENT_USER_ID, null))
+                .isInstanceOf(ForbiddenOperationException.class);
+    }
+
+    @Test
+    void getTaskWithAssignAccess_shouldThrowForbiddenOperation_whenUserIsAssigneeAndAssignsOther() {
+        User currentUser = newCurrentUser(Role.USER);
+        User owner = newUser(3L);
+        Long newAssigneeId = 6L;
+
+        Task task = newTaskWithProjectOwnedBy(owner);
+        task.setAssignee(currentUser);
+
+        stubTaskVisibleAndUserFound(currentUser, task);
+
+        assertThatThrownBy(() -> taskAccessChecker.getTaskWithAssignAccess(TASK_ID, CURRENT_USER_ID, newAssigneeId))
+                .isInstanceOf(ForbiddenOperationException.class);
+    }
+
+    @Test
+    void getTaskWithAssignAccess_shouldThrowTaskNotFoundOrAccess_whenUserCannotViewTask() {
+        Task task = new Task();
+        task.setProject(new Project());
+
+        when(taskRepository.findById(TASK_ID)).thenReturn(Optional.of(task));
+        when(projectAccessChecker.canView(task.getProject(), CURRENT_USER_ID)).thenReturn(false);
+
+        assertThatThrownBy(() -> taskAccessChecker.getTaskWithAssignAccess(TASK_ID, CURRENT_USER_ID, null))
+                .isInstanceOf(TaskNotFoundOrAccessException.class);
+    }
+
     private void stubTaskVisibleAndUserFound(User currentUser, Task task) {
         when(taskRepository.findById(TASK_ID)).thenReturn(Optional.of(task));
         when(projectAccessChecker.canView(task.getProject(), currentUser.getId())).thenReturn(true);
