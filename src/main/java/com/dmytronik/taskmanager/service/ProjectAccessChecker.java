@@ -1,5 +1,6 @@
 package com.dmytronik.taskmanager.service;
 
+import com.dmytronik.taskmanager.exception.ForbiddenOperationException;
 import com.dmytronik.taskmanager.exception.ProjectNotFoundOrAccessException;
 import com.dmytronik.taskmanager.exception.UserNotFoundException;
 import com.dmytronik.taskmanager.model.Project;
@@ -39,9 +40,10 @@ public class ProjectAccessChecker {
 
     // EDIT: перевірити готовий (owner/admin)
     public void checkEditAccess(Project project, Long currentUserId) {
+        checkViewAccess(project, currentUserId);
         User currentUser = findUserOrThrow(currentUserId);
         if (!project.isOwner(currentUserId) && !currentUser.isAdmin()) {
-            throw new ProjectNotFoundOrAccessException(project.getId());
+            throw new ForbiddenOperationException("You do not have permission to edit this project");
         }
     }
 
