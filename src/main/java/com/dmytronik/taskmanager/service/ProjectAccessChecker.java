@@ -25,7 +25,7 @@ public class ProjectAccessChecker {
     }
 
     // VIEW: перевірити готовий (member/owner/admin)
-    public void checkViewAccess(Project project, Long currentUserId) {
+    private void checkViewAccess(Project project, Long currentUserId) {
         if (!canView(project, currentUserId)) {
             throw new ProjectNotFoundOrAccessException(project.getId());
         }
@@ -39,7 +39,7 @@ public class ProjectAccessChecker {
     }
 
     // EDIT: перевірити готовий (owner/admin)
-    public void checkEditAccess(Project project, Long currentUserId) {
+    private void checkEditAccess(Project project, Long currentUserId) {
         checkViewAccess(project, currentUserId);
         User currentUser = findUserOrThrow(currentUserId);
         if (!project.isOwner(currentUserId) && !currentUser.isAdmin()) {
