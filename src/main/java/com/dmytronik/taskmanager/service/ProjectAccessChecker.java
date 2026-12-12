@@ -47,7 +47,7 @@ public class ProjectAccessChecker {
 
     public boolean canView(Project project, Long userId) {
         User currentUser = findUserOrThrow(userId);
-        return (project.getMembers().contains(currentUser)
+        return (project.findMember(userId).isPresent()
                 || project.isOwner(userId)
                 || currentUser.isAdmin());
     }
