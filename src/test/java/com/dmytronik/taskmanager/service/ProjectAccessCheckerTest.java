@@ -1,5 +1,6 @@
 package com.dmytronik.taskmanager.service;
 
+import com.dmytronik.taskmanager.exception.ForbiddenOperationException;
 import com.dmytronik.taskmanager.exception.ProjectNotFoundOrAccessException;
 import com.dmytronik.taskmanager.exception.UserNotFoundException;
 import com.dmytronik.taskmanager.model.Project;
@@ -125,6 +126,65 @@ public class ProjectAccessCheckerTest {
         when(projectRepository.findById(PROJECT_ID)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> projectAccessChecker.getProjectWithViewAccess(PROJECT_ID, CURRENT_USER_ID))
+                .isInstanceOf(ProjectNotFoundOrAccessException.class);
+    }
+
+    @Test
+    void getProjectWithEditAccess_shouldReturnProject_whenUserIsAdmin() {
+        User currentUser = newCurrentUser(Role.ADMIN);
+        Project project = newProjectOwnedBy(newUser(3L));
+
+        when(projectRepository.findById(PROJECT_ID)).thenReturn(Optional.of(project));
+        when(userRepository.findById(CURRENT_USER_ID)).thenReturn(Optional.of(currentUser));
+
+        Project returnedProject = projectAccessChecker.getProjectWithEditAccess(PROJECT_ID, CURRENT_USER_ID);
+
+        assertThat(returnedProject).isSameAs(project);
+    }
+
+    @Test
+    void getProjectWithEditAccess_shouldReturnProject_whenUserIsOwner() {
+        User currentUser = newCurrentUser(Role.PROJECT_MANAGER);
+        Project project = newProjectOwnedBy(currentUser);
+
+        when(projectRepository.findById(PROJECT_ID)).thenReturn(Optional.of(project));
+        when(userRepository.findById(CURRENT_USER_ID)).thenReturn(Optional.of(currentUser));
+
+        Project returnedProject = projectAccessChecker.getProjectWithEditAccess(PROJECT_ID, CURRENT_USER_ID);
+
+        assertThat(returnedProject).isSameAs(project);
+    }
+
+    @Test
+    void getProjectWithEditAccess_shouldThrowForbiddenOperation_whenUserIsPlainMember() {
+        User currentUser = newCurrentUser(Role.USER);
+        Project project = newProjectOwnedBy(newUser(3L));
+        project.getMembers().add(currentUser);
+
+        when(projectRepository.findById(PROJECT_ID)).thenReturn(Optional.of(project));
+        when(userRepository.findById(CURRENT_USER_ID)).thenReturn(Optional.of(currentUser));
+
+        assertThatThrownBy(() -> projectAccessChecker.getProjectWithEditAccess(PROJECT_ID, CURRENT_USER_ID))
+                .isInstanceOf(ForbiddenOperationException.class);
+    }
+
+    @Test
+    void getProjectWithEditAccess_shouldThrowProjectNotFoundOrAccess_whenUserCannotView() {
+        User currentUser = newCurrentUser(Role.USER);
+        Project project = newProjectOwnedBy(newUser(3L));
+
+        when(projectRepository.findById(PROJECT_ID)).thenReturn(Optional.of(project));
+        when(userRepository.findById(CURRENT_USER_ID)).thenReturn(Optional.of(currentUser));
+
+        assertThatThrownBy(() -> projectAccessChecker.getProjectWithEditAccess(PROJECT_ID, CURRENT_USER_ID))
+                .isInstanceOf(ProjectNotFoundOrAccessException.class);
+    }
+
+    @Test
+    void getProjectWithEditAccess_shouldThrowProjectNotFoundOrAccess_whenProjectNotFound() {
+        when(projectRepository.findById(PROJECT_ID)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> projectAccessChecker.getProjectWithEditAccess(PROJECT_ID, CURRENT_USER_ID))
                 .isInstanceOf(ProjectNotFoundOrAccessException.class);
     }
 
