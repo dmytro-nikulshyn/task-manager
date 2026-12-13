@@ -1,5 +1,6 @@
 package com.dmytronik.taskmanager.service;
 
+import com.dmytronik.taskmanager.exception.ProjectNotFoundOrAccessException;
 import com.dmytronik.taskmanager.exception.UserNotFoundException;
 import com.dmytronik.taskmanager.model.Project;
 import com.dmytronik.taskmanager.model.Role;
@@ -22,6 +23,7 @@ import static org.mockito.Mockito.when;
 public class ProjectAccessCheckerTest {
 
     private static final Long CURRENT_USER_ID = 1L;
+    private static final Long PROJECT_ID = 2L;
 
     @Mock
     private ProjectRepository projectRepository;
@@ -33,8 +35,7 @@ public class ProjectAccessCheckerTest {
     @Test
     void canView_shouldReturnTrue_whenUserIsPlainMember() {
         User currentUser = newCurrentUser(Role.USER);
-        User owner = newUser(3L);
-        Project project = newProjectOwnedBy(owner);
+        Project project = newProjectOwnedBy(newUser(3L));
         project.getMembers().add(currentUser);
 
         when(userRepository.findById(CURRENT_USER_ID)).thenReturn(Optional.of(currentUser));
@@ -64,8 +65,7 @@ public class ProjectAccessCheckerTest {
     @Test
     void canView_shouldReturnTrue_whenUserIsAdmin() {
         User currentUser = newCurrentUser(Role.ADMIN);
-        User owner = newUser(3L);
-        Project project = newProjectOwnedBy(owner);
+        Project project = newProjectOwnedBy(newUser(3L));
 
         when(userRepository.findById(CURRENT_USER_ID)).thenReturn(Optional.of(currentUser));
 
@@ -77,8 +77,7 @@ public class ProjectAccessCheckerTest {
     @Test
     void canView_shouldReturnFalse_whenUserIsNeitherMemberNorOwnerNorAdmin() {
         User currentUser = newCurrentUser(Role.USER);
-        User owner = newUser(3L);
-        Project project = newProjectOwnedBy(owner);
+        Project project = newProjectOwnedBy(newUser(3L));
 
         when(userRepository.findById(CURRENT_USER_ID)).thenReturn(Optional.of(currentUser));
 
@@ -93,6 +92,40 @@ public class ProjectAccessCheckerTest {
 
         assertThatThrownBy(() -> projectAccessChecker.canView(new Project(), CURRENT_USER_ID))
                 .isInstanceOf(UserNotFoundException.class);
+    }
+
+    @Test
+    void getProjectWithViewAccess_shouldReturnProject_whenUserCanView() {
+        User currentUser = newCurrentUser(Role.USER);
+        Project project = newProjectOwnedBy(newUser(3L));
+        project.getMembers().add(currentUser);
+
+        when(projectRepository.findById(PROJECT_ID)).thenReturn(Optional.of(project));
+        when(userRepository.findById(CURRENT_USER_ID)).thenReturn(Optional.of(currentUser));
+
+        Project returnedProject = projectAccessChecker.getProjectWithViewAccess(PROJECT_ID, CURRENT_USER_ID);
+
+        assertThat(returnedProject).isSameAs(project);
+    }
+
+    @Test
+    void getProjectWithViewAccess_shouldThrowProjectNotFoundOrAccess_whenUserCannotView() {
+        User currentUser = newCurrentUser(Role.USER);
+        Project project = newProjectOwnedBy(newUser(3L));
+
+        when(projectRepository.findById(PROJECT_ID)).thenReturn(Optional.of(project));
+        when(userRepository.findById(CURRENT_USER_ID)).thenReturn(Optional.of(currentUser));
+
+        assertThatThrownBy(() -> projectAccessChecker.getProjectWithViewAccess(PROJECT_ID, CURRENT_USER_ID))
+                .isInstanceOf(ProjectNotFoundOrAccessException.class);
+    }
+
+    @Test
+    void getProjectWithViewAccess_shouldThrowProjectNotFoundOrAccess_whenProjectNotFound() {
+        when(projectRepository.findById(PROJECT_ID)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> projectAccessChecker.getProjectWithViewAccess(PROJECT_ID, CURRENT_USER_ID))
+                .isInstanceOf(ProjectNotFoundOrAccessException.class);
     }
 
     private User newUser(Long id) {
